@@ -1,0 +1,23 @@
+name: Compilation Windows
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configuration
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Compilation
+        run: cmake --build build --config Release --target Empileur --parallel
+
+      - name: Récupération du programme
+        uses: actions/upload-artifact@v4
+        with:
+          name: Empileur-Windows
+          path: build/Empileur_artefacts/Release/Empileur.exe
