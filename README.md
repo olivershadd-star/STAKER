@@ -11,6 +11,19 @@ Empileur de loops pour construire des stacks très vite, un peu au hasard, et le
 
 Distribué librement et gratuitement.
 
+## ⬇ TÉLÉCHARGER ET INSTALLER — DOWNLOAD
+
+[![TÉLÉCHARGER LA DERNIÈRE VERSION](https://img.shields.io/github/v/release/olivershadd-star/STAKER?include_prereleases&sort=date&display_name=tag&style=for-the-badge&logo=github&logoColor=F7FAFF&label=T%C3%89L%C3%89CHARGER&labelColor=10151E&color=EF343E)](../../releases/latest) [![TOUTES LES VERSIONS](https://img.shields.io/badge/TOUTES_LES-VERSIONS-F5C343?style=for-the-badge&labelColor=10151E)](../../releases)
+
+1. Clique sur **TÉLÉCHARGER**, puis, dans la rubrique *Assets*, télécharge `Empileur-Windows-x64-X.Y.Z.zip` (X.Y.Z = numéro de version : prends toujours le plus grand).
+2. Clic droit sur le ZIP → **Extraire tout**.
+3. Lance `Empileur.exe`. Aucune installation.
+4. Suis « Premier lancement » ci-dessous pour choisir ton dossier de loops.
+
+*Windows peut afficher « Windows a protégé votre ordinateur » : clique sur **Informations complémentaires → Exécuter quand même** (programme gratuit non signé, c'est normal).*
+
+**EN —** Click **DOWNLOAD**, get `Empileur-Windows-x64-X.Y.Z.zip` from *Assets*, extract it and run `Empileur.exe`. No installation.
+
 ## Premier lancement
 
 1. Menu ☰ › **Choisir le dossier de loops**. L'appli lit toute la banque :
