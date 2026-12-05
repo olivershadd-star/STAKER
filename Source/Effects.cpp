@@ -117,7 +117,7 @@ private:
 // Portage du moteur d'ANKS Triple Drive (dépôt TripleDist, licence MIT) :
 // 3 étages en série (Soft = tanh, Hard = écrêtage, Fold = repliement),
 // chacun avec drive, tone (passe-bas), blocage DC 10 Hz ; suréchantillonnage x4.
-// Dans l'Empileur, les 4 boutons pilotent : Drive, Tone, Chaîne (quels étages), Mix.
+// Dans l'Stacker, les 4 boutons pilotent : Drive, Tone, Chaîne (quels étages), Mix.
 struct TripleChain { const char* name; int types[3]; };   // type par étage : 0 Soft, 1 Hard, 2 Fold, -1 éteint
 static const TripleChain kChains[] = {
     { "Soft",               { 0, -1, -1 } },

@@ -1,4 +1,4 @@
-// Test hors ligne du moteur de l'Empileur : bibliothèque, générateur,
+// Test hors ligne du moteur de l'Stacker : bibliothèque, générateur,
 // mise au tempo, séquenceur, blocs, effets, exports.
 #include <JuceHeader.h>
 #include "Library.h"
@@ -209,7 +209,7 @@ int main()
     CHECK (outDir.getChildFile ("stack.wav").getSize() > 100000, "WAV du bloc : " + msg);
     Exporter::templateFile().deleteFile();
     msg = Exporter::exportAbleton (p, cache, lib.dict, 0, outDir, "Test", {});
-    auto stems = outDir.getChildFile ("Test Project/Samples/Processed/Empileur").findChildFiles (juce::File::findFiles, false, "*.wav");
+    auto stems = outDir.getChildFile ("Test Project/Samples/Processed/Stacker").findChildFiles (juce::File::findFiles, false, "*.wav");
     CHECK (stems.size() == filled, "une piste par ligne (" + juce::String (stems.size()) + ")");
 
     // modèle .als factice (structure Live) pour tester la fabrication du .als
@@ -262,7 +262,7 @@ int main()
         ids.removeDuplicates (false);
         CHECK (ids.size() == n, "identifiants d'automation uniques (" + juce::String (n) + ")");
         auto s = x->toString();
-        CHECK (s.contains ("Samples/Processed/Empileur/01_") && s.contains ("Value=\"128\""), "chemins relatifs et tempo 128 écrits");
+        CHECK (s.contains ("Samples/Processed/Stacker/01_") && s.contains ("Value=\"128\""), "chemins relatifs et tempo 128 écrits");
     }
     Exporter::templateFile().deleteFile();
 

@@ -5,7 +5,7 @@ namespace emp
 {
 // ----------------------------------------------------------------------------
 //  Dictionnaire : rôles (instruments), styles, préfixes de packs, recettes.
-//  Fichier modifiable : Documents/ANKS Labs/Empileur/dictionnaire.json
+//  Fichier modifiable : Documents/ANKS Labs/Stacker/dictionnaire.json
 // ----------------------------------------------------------------------------
 struct Dictionary
 {

@@ -1,4 +1,4 @@
-# Empileur — ANKS Labs
+# Stacker — ANKS Labs
 
 Empileur de loops pour construire des stacks très vite, un peu au hasard, et les envoyer dans Ableton Live.
 
@@ -15,14 +15,14 @@ Distribué librement et gratuitement.
 
 [![TÉLÉCHARGER LA DERNIÈRE VERSION](https://img.shields.io/github/v/release/olivershadd-star/STAKER?include_prereleases&sort=date&display_name=tag&style=for-the-badge&logo=github&logoColor=F7FAFF&label=T%C3%89L%C3%89CHARGER&labelColor=10151E&color=EF343E)](../../releases/latest) [![TOUTES LES VERSIONS](https://img.shields.io/badge/TOUTES_LES-VERSIONS-F5C343?style=for-the-badge&labelColor=10151E)](../../releases)
 
-1. Clique sur **TÉLÉCHARGER**, puis, dans la rubrique *Assets*, télécharge `Empileur-Windows-x64-X.Y.Z.zip` (X.Y.Z = numéro de version : prends toujours le plus grand).
+1. Clique sur **TÉLÉCHARGER**, puis, dans la rubrique *Assets*, télécharge `Stacker-Windows-x64-X.Y.Z.zip` (X.Y.Z = numéro de version : prends toujours le plus grand).
 2. Clic droit sur le ZIP → **Extraire tout**.
-3. Lance `Empileur.exe`. Aucune installation.
+3. Lance `Stacker.exe`. Aucune installation.
 4. Suis « Premier lancement » ci-dessous pour choisir ton dossier de loops.
 
 *Windows peut afficher « Windows a protégé votre ordinateur » : clique sur **Informations complémentaires → Exécuter quand même** (programme gratuit non signé, c'est normal).*
 
-**EN —** Click **DOWNLOAD**, get `Empileur-Windows-x64-X.Y.Z.zip` from *Assets*, extract it and run `Empileur.exe`. No installation.
+**EN —** Click **DOWNLOAD**, get `Stacker-Windows-x64-X.Y.Z.zip` from *Assets*, extract it and run `Stacker.exe`. No installation.
 
 ## Premier lancement
 
@@ -34,7 +34,7 @@ Distribué librement et gratuitement.
    Les fichiers placés dans un dossier « One Shot » sont reconnus comme des one-shots. Si un nom ne contient pas de BPM, il est estimé et affiché avec un « ? ».
 2. Menu ☰ › **Choisir le modèle .als**. Dans Live, crée un set vide avec **une piste audio contenant un clip audio** (n'importe quel son), enregistre-le, puis choisis ce fichier. Il sert de patron pour fabriquer les projets. Sans lui, l'export Ableton donne quand même les pistes rendues en WAV.
 
-Tous les réglages sont rangés dans `Documents/ANKS Labs/Empileur` : `dictionnaire.json`, `modele.als`, `session.empileur` (sauvegarde automatique) et l'index de la bibliothèque.
+Tous les réglages sont rangés dans `Documents/ANKS Labs/Stacker` : `dictionnaire.json`, `modele.als`, `session.stacker` (sauvegarde automatique) et l'index de la bibliothèque.
 
 ## Le dictionnaire (`dictionnaire.json`)
 
@@ -56,7 +56,7 @@ Pour changer de mode sur une ligne : clic droit sur la ligne › Mise au tempo.
 
 ## Effets
 
-- **Triple Drive (ANKS)** : le moteur de ton plug-in Triple Drive (dépôt TripleDist), porté dans l'Empileur. Trois étages en série (Soft, Hard, Fold), avec suréchantillonnage x4 et blocage DC. Les 4 boutons pilotent :
+- **Triple Drive (ANKS)** : le moteur de ton plug-in Triple Drive (dépôt TripleDist), porté dans Stacker. Trois étages en série (Soft, Hard, Fold), avec suréchantillonnage x4 et blocage DC. Les 4 boutons pilotent :
   - **Drive** : 0 à +36 dB sur le premier étage, la moitié sur les suivants ;
   - **Tone** ;
   - **Chaîne**, au choix : Soft / Soft > Hard / Soft > Hard > Fold / Hard / Fold / Soft > Fold ;
@@ -66,6 +66,10 @@ Pour changer de mode sur une ligne : clic droit sur la ligne › Mise au tempo.
 - Filtre (passe-bas, passe-bande, passe-haut, résonance, drive), Compresseur, Punch (attaque et sustain), VCO / table d'onde (ring ou AM), Plieur d'onde, Bitcrush, Delay synchro.
 
 Pour ajouter un effet : écrire une classe dérivée d'`Effect` dans `Source/Effects.cpp`, puis l'ajouter à `fxTypes()` et à `createEffect()`.
+
+## Taille de l'interface
+
+Au démarrage, Stacker se met à l'échelle de l'écran (PC portable, télé…) et la fenêtre ne dépasse jamais l'écran. Pour ajuster : menu ☰ › **Zoom de l'interface** (Automatique, ou de 60 % à 150 %).
 
 ## Commande vocale
 
@@ -77,14 +81,14 @@ Il faut **CMake 3.24+** et **Visual Studio 2022** (avec « Développement Deskto
 
 ```
 cmake -B build
-cmake --build build --config Release --target Empileur
+cmake --build build --config Release --target Stacker
 ```
 
-Le programme arrive dans `build/Empileur_artefacts/Release/Empileur.exe`.
+Le programme arrive dans `build/Stacker_artefacts/Release/Stacker.exe`.
 
 Sur GitHub, chaque push lance aussi la compilation Windows (`.github/workflows/build.yml`). Le fichier `.exe` est à télécharger dans l'onglet **Actions**, section « Artifacts ».
 
-Pour lancer le test du moteur : `cmake -B build -DEMPILEUR_TESTS=ON`, puis compiler la cible `EmpileurTest` et la lancer.
+Pour lancer le test du moteur : `cmake -B build -DSTACKER_TESTS=ON`, puis compiler la cible `StackerTest` et la lancer.
 
 ## Sources et licences
 

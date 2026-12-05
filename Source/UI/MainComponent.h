@@ -8,6 +8,10 @@
 
 namespace emp
 {
+// Zoom de l'interface : 0 = automatique (s'adapte à l'écran), sinon en %
+void applyZoom();
+void fitWindowToScreen (juce::Component& window);
+
 class MainComponent : public juce::Component,
                       public juce::DragAndDropContainer,
                       private juce::ChangeListener,

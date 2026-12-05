@@ -3,7 +3,38 @@
 
 namespace emp
 {
-static juce::File sessionFile() { return appDataDir().getChildFile ("session.empileur"); }
+// ------------------------------------------------------------------ zoom
+static constexpr int kDesignW = 1440, kDesignH = 900;
+
+void applyZoom()
+{
+    auto& desk = juce::Desktop::getInstance();
+    const int zoom = (int) readSetting ("zoom");
+    double scale = 1.0;
+    if (zoom > 0)
+        scale = zoom / 100.0;
+    else if (auto* d = desk.getDisplays().getPrimaryDisplay())
+    {
+        // taille de l'écran sans zoom de l'appli
+        const auto area = d->userArea.toDouble() * desk.getGlobalScaleFactor();
+        scale = juce::jlimit (0.5, 1.0, juce::jmin (area.getWidth() / kDesignW, (area.getHeight() - 40.0) / kDesignH));
+    }
+    desk.setGlobalScaleFactor ((float) scale);
+}
+
+void fitWindowToScreen (juce::Component& window)
+{
+    auto* d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay();
+    if (d == nullptr) return;
+    const auto area = d->userArea;
+    const int w = juce::jmin (kDesignW, area.getWidth());
+    const int h = juce::jmin (kDesignH, area.getHeight() - 40);
+    if (auto* rw = dynamic_cast<juce::ResizableWindow*> (&window))
+        rw->setResizeLimits (juce::jmin (1100, w), juce::jmin (680, h), 6000, 4000);
+    window.setBounds (juce::Rectangle<int> (w, h).withCentre (area.getCentre()).withY (area.getY() + juce::jmax (0, (area.getHeight() - 40 - h) / 2) + 32));
+}
+
+static juce::File sessionFile() { return appDataDir().getChildFile ("session.stacker"); }
 
 // Petite fenêtre de progression pour les exports (calcul hors du fil de l'interface)
 class ExportJob : public juce::ThreadWithProgressWindow
@@ -17,7 +48,7 @@ public:
     }
     void threadComplete (bool) override
     {
-        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, "Empileur", result);
+        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, "Stacker", result);
         delete this;
     }
 private:
@@ -166,8 +197,16 @@ void MainComponent::showMenu()
     m.addItem (11, T ("Ouvrir un projet…"));
     m.addItem (12, T ("Enregistrer le projet sous…"));
     m.addSectionHeader ("Divers");
+    {
+        juce::PopupMenu z;
+        const int cur = (int) readSetting ("zoom");
+        z.addItem (300, T ("Automatique (s'adapte à l'écran)"), true, cur == 0);
+        for (int pc : { 60, 70, 80, 90, 100, 110, 125, 150 })
+            z.addItem (300 + pc, juce::String (pc) + " %", true, cur == pc);
+        m.addSubMenu (T ("Zoom de l'interface"), z);
+    }
     m.addItem (20, T ("Réglages audio…"));
-    m.addItem (21, T ("Ouvrir le dossier de l'Empileur"));
+    m.addItem (21, T ("Ouvrir le dossier de Stacker"));
 
     m.showMenuAsync (juce::PopupMenu::Options(), [this] (int r)
     {
@@ -204,7 +243,7 @@ void MainComponent::showMenu()
         }
         if (r == 11)
         {
-            chooser = std::make_unique<juce::FileChooser> (T ("Ouvrir un projet"), appDataDir(), "*.empileur");
+            chooser = std::make_unique<juce::FileChooser> (T ("Ouvrir un projet"), appDataDir(), "*.stacker;*.empileur");
             chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                                   [this] (const juce::FileChooser& fc)
             {
@@ -218,12 +257,12 @@ void MainComponent::showMenu()
         }
         if (r == 12)
         {
-            chooser = std::make_unique<juce::FileChooser> (T ("Enregistrer le projet"), appDataDir().getChildFile ("projet.empileur"), "*.empileur");
+            chooser = std::make_unique<juce::FileChooser> (T ("Enregistrer le projet"), appDataDir().getChildFile ("projet.stacker"), "*.stacker;*.empileur");
             chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
                                   [this] (const juce::FileChooser& fc)
             {
                 auto f = fc.getResult();
-                if (f != juce::File()) { ctx.project.save (f.withFileExtension ("empileur")); ctx.say (T ("Projet enregistré.")); }
+                if (f != juce::File()) { ctx.project.save (f.withFileExtension ("stacker")); ctx.say (T ("Projet enregistré.")); }
             });
         }
         if (r == 20)
@@ -238,6 +277,12 @@ void MainComponent::showMenu()
             o.launchAsync();
         }
         if (r == 21) appDataDir().revealToUser();
+        if (r >= 300 && r <= 450)
+        {
+            writeSetting ("zoom", r - 300);
+            applyZoom();
+            if (auto* w = getTopLevelComponent()) fitWindowToScreen (*w);
+        }
     });
 }
 

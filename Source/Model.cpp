@@ -16,8 +16,19 @@ juce::String keyName (int semitone, bool minor)
 
 juce::File appDataDir()
 {
-    auto d = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
-                 .getChildFile ("ANKS Labs").getChildFile ("Empileur");
+    auto base = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("ANKS Labs");
+    auto d = base.getChildFile ("Stacker");
+    if (! d.isDirectory())
+    {
+        // reprise des réglages de l'ancienne version (nommée « Empileur »)
+        auto old = base.getChildFile ("Empileur");
+        if (old.isDirectory())
+        {
+            old.copyDirectoryTo (d);
+            auto s = d.getChildFile ("session.empileur");
+            if (s.existsAsFile()) s.moveFileTo (d.getChildFile ("session.stacker"));
+        }
+    }
     d.createDirectory();
     return d;
 }
@@ -30,6 +41,21 @@ bool isPercussiveRole (const juce::String& r)
 bool LineState::useBeats() const
 {
     return stretchMode == 1 || (stretchMode == 0 && isPercussiveRole (role));
+}
+
+juce::var readSetting (const juce::String& key)
+{
+    auto v = juce::JSON::parse (appDataDir().getChildFile ("reglages.json"));
+    return v.isObject() ? v[juce::Identifier (key)] : juce::var();
+}
+
+void writeSetting (const juce::String& key, const juce::var& value)
+{
+    auto f = appDataDir().getChildFile ("reglages.json");
+    auto v = juce::JSON::parse (f);
+    if (! v.isObject()) v = juce::var (new juce::DynamicObject());
+    v.getDynamicObject()->setProperty (juce::Identifier (key), value);
+    f.replaceWithText (juce::JSON::toString (v));
 }
 
 // ---------------------------------------------------------------- LoopInfo
@@ -272,7 +298,7 @@ int Project::columnBars (int col) const
 juce::var Project::toVar() const
 {
     auto* o = new juce::DynamicObject();
-    o->setProperty ("app", "Empileur");
+    o->setProperty ("app", "Stacker");
     o->setProperty ("version", 1);
     o->setProperty ("bpm", bpm);
     o->setProperty ("edit", editBlock);

@@ -3,7 +3,7 @@
 #include <array>
 
 // ============================================================================
-//  Empileur — modèle de données (ANKS Labs)
+//  Stacker — modèle de données (ANKS Labs)
 //  Un "bloc" = un stack de 16 lignes + leur séquençage. 8 blocs (A–H).
 //  Le morceau = une grille de 4 lignes × 32 pas, chaque pas = un bloc.
 // ============================================================================
@@ -118,8 +118,12 @@ struct Project
     bool load (const juce::File&);
 };
 
-// Dossier de travail : Documents/ANKS Labs/Empileur
+// Dossier de travail : Documents/ANKS Labs/Stacker
 juce::File appDataDir();
+
+// Réglages (reglages.json)
+juce::var readSetting (const juce::String& key);
+void writeSetting (const juce::String& key, const juce::var& value);
 
 // Rôles percussifs : mise au tempo par découpe en 1/16 (garde les attaques nettes)
 bool isPercussiveRole (const juce::String& role);

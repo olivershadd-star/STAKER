@@ -8,7 +8,7 @@ namespace emp
 juce::String Dictionary::defaultJson()
 {
     return T (R"JSON({
-  "_aide": "Dictionnaire de l'Empileur. Modifiable : ajoute des mots, des styles, tes préfixes de packs et tes recettes. Relance l'appli (ou Réglages > Recharger) après modification.",
+  "_aide": "Dictionnaire de Stacker. Modifiable : ajoute des mots, des styles, tes préfixes de packs et tes recettes. Relance l'appli (ou Réglages > Recharger) après modification.",
   "roles": {
     "kick":  { "nom": "Kick",        "mots": ["kick","kicks","kik","kck","bd","bassdrum","grosse caisse"] },
     "snare": { "nom": "Snare",       "mots": ["snare","snares","snr","sd","caisse claire","rim","rimshot"] },

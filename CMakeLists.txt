@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(Empileur VERSION 0.1.0 LANGUAGES C CXX)
+project(Stacker VERSION 0.2.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -21,15 +21,15 @@ FetchContent_Declare(signalsmith_stretch
     GIT_SHALLOW ON)
 FetchContent_MakeAvailable(JUCE signalsmith_linear signalsmith_stretch)
 
-juce_add_gui_app(Empileur
-    PRODUCT_NAME "Empileur"
+juce_add_gui_app(Stacker
+    PRODUCT_NAME "Stacker"
     COMPANY_NAME "ANKS Labs"
-    BUNDLE_ID "com.ankslabs.empileur"
-    VERSION 0.1.0)
+    BUNDLE_ID "com.ankslabs.stacker"
+    VERSION 0.2.0)
 
-juce_generate_juce_header(Empileur)
+juce_generate_juce_header(Stacker)
 
-target_sources(Empileur PRIVATE
+target_sources(Stacker PRIVATE
     Source/Main.cpp
     Source/Model.cpp
     Source/Library.cpp
@@ -46,19 +46,19 @@ target_sources(Empileur PRIVATE
     Source/UI/BlocksPage.cpp
     Source/UI/MainComponent.cpp)
 
-target_include_directories(Empileur PRIVATE
+target_include_directories(Stacker PRIVATE
     Source)
 
-target_compile_definitions(Empileur PRIVATE
+target_compile_definitions(Stacker PRIVATE
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
-    JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:Empileur,JUCE_PRODUCT_NAME>"
-    JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:Empileur,JUCE_VERSION>"
+    JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:Stacker,JUCE_PRODUCT_NAME>"
+    JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:Stacker,JUCE_VERSION>"
     JUCE_USE_MP3AUDIOFORMAT=1
     JUCE_USE_FLAC=1
     JUCE_USE_OGGVORBIS=1)
 
-target_link_libraries(Empileur PRIVATE
+target_link_libraries(Stacker PRIVATE
     signalsmith-stretch
     juce::juce_audio_basics
     juce::juce_audio_devices
@@ -70,21 +70,21 @@ target_link_libraries(Empileur PRIVATE
     juce::juce_recommended_warning_flags)
 
 if(MSVC)
-    target_compile_options(Empileur PRIVATE /bigobj /utf-8)
+    target_compile_options(Stacker PRIVATE /bigobj /utf-8)
 endif()
 
-# Test hors ligne du moteur (facultatif) : cmake -DEMPILEUR_TESTS=ON
-option(EMPILEUR_TESTS "Construire le test du moteur" OFF)
-if(EMPILEUR_TESTS)
-    juce_add_console_app(EmpileurTest PRODUCT_NAME "EmpileurTest")
-    juce_generate_juce_header(EmpileurTest)
-    target_sources(EmpileurTest PRIVATE
+# Test hors ligne du moteur (facultatif) : cmake -DSTACKER_TESTS=ON
+option(STACKER_TESTS "Construire le test du moteur" OFF)
+if(STACKER_TESTS)
+    juce_add_console_app(StackerTest PRODUCT_NAME "StackerTest")
+    juce_generate_juce_header(StackerTest)
+    target_sources(StackerTest PRIVATE
         Tests/EngineTest.cpp
         Source/Model.cpp Source/Library.cpp Source/Stretch.cpp Source/Effects.cpp
         Source/Engine.cpp Source/Generator.cpp Source/Exporter.cpp)
-    target_include_directories(EmpileurTest PRIVATE Source)
-    target_compile_definitions(EmpileurTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
-    target_link_libraries(EmpileurTest PRIVATE signalsmith-stretch
+    target_include_directories(StackerTest PRIVATE Source)
+    target_compile_definitions(StackerTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+    target_link_libraries(StackerTest PRIVATE signalsmith-stretch
         juce::juce_audio_basics juce::juce_audio_formats juce::juce_audio_devices juce::juce_events
         juce::juce_recommended_config_flags)
 endif()

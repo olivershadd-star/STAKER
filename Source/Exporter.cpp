@@ -68,7 +68,7 @@ juce::String Exporter::exportAbleton (const Project& p, LoopCache& cache, const 
     const auto name = safeName (rawName);
     auto projDir = parentDir.getChildFile (name + " Project");
     if (projDir.exists()) projDir = parentDir.getNonexistentChildFile (name + " Project", "", false);
-    auto samplesDir = projDir.getChildFile ("Samples").getChildFile ("Processed").getChildFile ("Empileur");
+    auto samplesDir = projDir.getChildFile ("Samples").getChildFile ("Processed").getChildFile ("Stacker");
     samplesDir.createDirectory();
 
     Engine e (cache, true);
@@ -108,7 +108,7 @@ juce::String Exporter::exportAbleton (const Project& p, LoopCache& cache, const 
     {
         projDir.getChildFile ("LISEZ-MOI.txt").replaceWithText (
             T ("Aucun modèle Ableton trouvé, donc pas de fichier .als.\n"
-               "Les pistes rendues (avec effets et séquençage) sont dans Samples/Processed/Empileur.\n"
+               "Les pistes rendues (avec effets et séquençage) sont dans Samples/Processed/Stacker.\n"
                "Tempo : ") + juce::String (p.bpm, 2) + " BPM.\n\n"
             + T ("Pour activer l'export .als : ouvre Live, fais un set vide avec UNE piste audio\n"
                  "contenant UN clip audio (n'importe quel son), enregistre-le, puis copie le .als ici :\n")
@@ -251,7 +251,7 @@ bool Exporter::writeAls (const juce::File& templateAls, const juce::File& out, d
             if (auto* fr = sr->getChildByName ("FileRef"))
             {
                 setVal (fr, "RelativePathType", "3");
-                setVal (fr, "RelativePath", "Samples/Processed/Empileur/" + f.getFileName());
+                setVal (fr, "RelativePath", "Samples/Processed/Stacker/" + f.getFileName());
                 setVal (fr, "Path", f.getFullPathName().replaceCharacter ('\\', '/'));
                 setVal (fr, "Type", "1");
                 setVal (fr, "LivePackName", "");

@@ -1,14 +1,14 @@
 #include <JuceHeader.h>
 #include "UI/MainComponent.h"
 
-// Empileur — ANKS Labs
-// Empileur de loops : 16 lignes, 4 effets par ligne, séquenceur, blocs A–H,
+// Stacker — ANKS Labs
+// Stacker de loops : 16 lignes, 4 effets par ligne, séquenceur, blocs A–H,
 // export WAV et projet Ableton.
 
-class EmpileurApp : public juce::JUCEApplication
+class StackerApp : public juce::JUCEApplication
 {
 public:
-    const juce::String getApplicationName() override { return "Empileur"; }
+    const juce::String getApplicationName() override { return "Stacker"; }
     const juce::String getApplicationVersion() override { return JUCE_APPLICATION_VERSION_STRING; }
     bool moreThanOneInstanceAllowed() override { return false; }
 
@@ -19,13 +19,13 @@ public:
     class MainWindow : public juce::DocumentWindow
     {
     public:
-        MainWindow() : DocumentWindow ("Empileur - ANKS Labs", juce::Colour (0xff111113), DocumentWindow::allButtons)
+        MainWindow() : DocumentWindow ("Stacker - ANKS Labs", juce::Colour (0xff111113), DocumentWindow::allButtons)
         {
             setUsingNativeTitleBar (true);
+            emp::applyZoom();                         // l'interface se met à l'échelle de l'écran
             setContentOwned (new emp::MainComponent(), true);
             setResizable (true, true);
-            setResizeLimits (1280, 760, 4000, 3000);
-            centreWithSize (getWidth(), getHeight());
+            emp::fitWindowToScreen (*this);           // jamais plus grande que l'écran
             setVisible (true);
         }
         void closeButtonPressed() override { JUCEApplication::getInstance()->systemRequestedQuit(); }
@@ -35,4 +35,4 @@ private:
     std::unique_ptr<MainWindow> window;
 };
 
-START_JUCE_APPLICATION (EmpileurApp)
+START_JUCE_APPLICATION (StackerApp)

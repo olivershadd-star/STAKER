@@ -65,7 +65,7 @@ void TempoBox::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDe
 // ------------------------------------------------------------------ TopBar
 TopBar::TopBar (AppContext& c) : ctx (c), tempo (c)
 {
-    tabs[0].setButtonText ("Empileur");
+    tabs[0].setButtonText ("Stack");
     tabs[1].setButtonText (T ("Séquenceur"));
     tabs[2].setButtonText ("Blocs");
     for (int i = 0; i < 3; ++i)
@@ -152,7 +152,7 @@ void TopBar::paint (juce::Graphics& g)
     g.fillRect (0, getHeight() - 1, getWidth(), 1);
     g.setColour (col::text);
     g.setFont (uiFont (18.0f, true));
-    g.drawText ("EMPILEUR", 16, 13, 140, 24, juce::Justification::centredLeft);
+    g.drawText ("STACKER", 16, 13, 140, 24, juce::Justification::centredLeft);
     g.setColour (col::muted);
     g.setFont (uiFont (12.0f));
     g.drawText ("ANKS Labs", 17, 37, 140, 18, juce::Justification::centredLeft);

@@ -10,7 +10,7 @@ namespace emp
 //   - Projet Ableton : dossier "<Nom> Project" avec un .als et une piste par
 //     ligne, chaque ligne rendue en WAV avec ses effets et son séquençage.
 //     Le .als est fabriqué à partir d'un modèle tiré de ton Live :
-//     Documents/ANKS Labs/Empileur/modele.als (un set vide avec UNE piste
+//     Documents/ANKS Labs/Stacker/modele.als (un set vide avec UNE piste
 //     audio contenant UN clip audio).
 // ----------------------------------------------------------------------------
 struct Exporter
