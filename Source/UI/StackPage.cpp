@@ -281,21 +281,121 @@ void StackView::updateLevels()
 }
 
 // ======================================================================= FxPanel
+static constexpr int kCellW = 74, kCellH = 78, kSlotHead = 40;
+
+FxSlot& FxPanel::slotData (int i) { return ctx.line().fx[(size_t) i]; }
+const FxType* FxPanel::typeOf (int i) { return findFxType (slotData (i).type); }
+
+// ---- un réglage
+FxPanel::Cell::Cell (FxPanel& o, int s, int p) : owner (o), slot (s), param (p)
+{
+    const auto* t = owner.typeOf (slot);
+    const auto& fp = t->params[(size_t) param];
+    name = fp.name;
+    kind = fp.kind;
+    if (kind == FxParam::Choice)
+    {
+        for (int i = 0; i < fp.choices.size(); ++i) choice.addItem (fp.choices[i], i + 1);
+        choice.onChange = [this]
+        {
+            auto& d = owner.slotData (slot);
+            const int n = juce::jmax (2, choice.getNumItems());
+            if (param < (int) d.values.size())
+                d.values[(size_t) param] = (float) (choice.getSelectedId() - 1) / (float) (n - 1);
+            owner.ctx.commit();
+        };
+        addAndMakeVisible (choice);
+    }
+    else if (kind == FxParam::Toggle)
+    {
+        toggle.onClick = [this]
+        {
+            auto& d = owner.slotData (slot);
+            if (param < (int) d.values.size()) d.values[(size_t) param] = toggle.getToggleState() ? 1.0f : 0.0f;
+            owner.ctx.commit();
+        };
+        addAndMakeVisible (toggle);
+    }
+    else
+    {
+        knob.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+        knob.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+        knob.setRange (0.0, 1.0, 0.0);
+        knob.setDoubleClickReturnValue (true, fp.def);
+        knob.setPopupDisplayEnabled (true, true, nullptr);
+        knob.textFromValueFunction = [this] (double v)
+        {
+            if (auto* tt = owner.typeOf (slot)) return fxParamText (*tt, param, (float) v);
+            return juce::String();
+        };
+        knob.onValueChange = [this]
+        {
+            auto& d = owner.slotData (slot);
+            if (param < (int) d.values.size()) d.values[(size_t) param] = (float) knob.getValue();
+            owner.ctx.commit();
+        };
+        addAndMakeVisible (knob);
+    }
+}
+
+void FxPanel::Cell::refresh()
+{
+    const auto& d = owner.slotData (slot);
+    const float v = param < (int) d.values.size() ? d.values[(size_t) param] : 0.0f;
+    if (kind == FxParam::Choice)
+        choice.setSelectedId (1 + juce::roundToInt (v * (float) juce::jmax (1, choice.getNumItems() - 1)), juce::dontSendNotification);
+    else if (kind == FxParam::Toggle)
+        toggle.setToggleState (v > 0.5f, juce::dontSendNotification);
+    else
+        knob.setValue (v, juce::dontSendNotification);
+    setAlpha (d.on ? 1.0f : 0.45f);
+    repaint();
+}
+
+void FxPanel::Cell::resized()
+{
+    auto r = getLocalBounds().reduced (2);
+    r.removeFromTop (14);
+    r.removeFromBottom (14);
+    if (kind == FxParam::Choice) choice.setBounds (r.withSizeKeepingCentre (r.getWidth(), 24));
+    else if (kind == FxParam::Toggle) toggle.setBounds (r.withSizeKeepingCentre (26, 26));
+    else knob.setBounds (r.withSizeKeepingCentre (juce::jmin (r.getWidth(), r.getHeight()), juce::jmin (r.getWidth(), r.getHeight())));
+}
+
+void FxPanel::Cell::paint (juce::Graphics& g)
+{
+    g.setColour (col::muted);
+    g.setFont (uiFont (10.5f));
+    g.drawFittedText (name, 1, 0, getWidth() - 2, 14, juce::Justification::centred, 1, 0.8f);
+    if (kind == FxParam::Knob)
+    {
+        const auto& d = owner.slotData (slot);
+        if (auto* t = owner.typeOf (slot))
+        {
+            g.setColour (col::text);
+            g.drawFittedText (fxParamText (*t, param, param < (int) d.values.size() ? d.values[(size_t) param] : 0.0f),
+                              1, getHeight() - 14, getWidth() - 2, 14, juce::Justification::centred, 1, 0.7f);
+        }
+    }
+}
+
+// ---- un emplacement
 FxPanel::Slot::Slot (FxPanel& o, int i) : owner (o), index (i)
 {
     type.addItem (T ("— Aucun —"), 1);
-    int id = 2;
-    for (auto& t : fxTypes()) type.addItem (t.label, id++);
+    juce::String group;
+    const auto& types = fxTypes();
+    for (size_t k = 0; k < types.size(); ++k)
+    {
+        if (types[k].group != group) { group = types[k].group; type.addSectionHeading (group); }
+        type.addItem (types[k].label, (int) k + 2);
+    }
     type.onChange = [this]
     {
-        auto& slot = owner.ctx.line().fx[(size_t) index];
+        auto& slot = owner.slotData (index);
         const int sel = type.getSelectedId();
-        if (sel <= 1) { slot = FxSlot(); }
-        else
-        {
-            const auto& t = fxTypes().getReference (sel - 2);
-            if (slot.type != t.id) { slot.type = t.id; slot.params = t.defaults; slot.on = true; }
-        }
+        const auto newId = sel <= 1 ? juce::String() : fxTypes()[(size_t) (sel - 2)].id;
+        if (newId != slot.type) setSlotType (slot, newId);
         owner.ctx.commit();
     };
     addAndMakeVisible (type);
@@ -303,34 +403,17 @@ FxPanel::Slot::Slot (FxPanel& o, int i) : owner (o), index (i)
     on.setTooltip (T ("Activer / contourner l'effet"));
     on.onClick = [this]
     {
-        owner.ctx.line().fx[(size_t) index].on = on.getToggleState();
+        owner.slotData (index).on = on.getToggleState();
         owner.ctx.commit();
     };
     addAndMakeVisible (on);
+}
 
-    for (int k = 0; k < kFxParams; ++k)
-    {
-        auto& s = knobs[k];
-        s.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
-        s.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
-        s.setRange (0.0, 1.0, 0.001);
-        s.setPopupDisplayEnabled (true, true, nullptr);
-        s.textFromValueFunction = [this, k] (double v)
-        {
-            return formatFxParam (owner.ctx.line().fx[(size_t) index].type, k, (float) v);
-        };
-        s.onValueChange = [this, k]
-        {
-            owner.ctx.line().fx[(size_t) index].params[(size_t) k] = (float) knobs[k].getValue();
-            owner.ctx.commit();
-        };
-        addAndMakeVisible (s);
-        names[k].setFont (uiFont (11.5f));
-        names[k].setColour (juce::Label::textColourId, col::muted);
-        names[k].setJustificationType (juce::Justification::centred);
-        names[k].setInterceptsMouseClicks (false, false);
-        addAndMakeVisible (names[k]);
-    }
+int FxPanel::Slot::preferredHeight (int width) const
+{
+    const int perRow = juce::jmax (1, (width - 16) / kCellW);
+    const int rows = (cells.size() + perRow - 1) / perRow;
+    return kSlotHead + rows * kCellH + (rows > 0 ? 8 : 0);
 }
 
 void FxPanel::Slot::paint (juce::Graphics& g)
@@ -342,57 +425,54 @@ void FxPanel::Slot::paint (juce::Graphics& g)
     g.drawRoundedRectangle (r, 8, 1);
     g.setColour (col::muted);
     g.setFont (monoFont (12.0f));
-    g.drawText (juce::String (index + 1), 8, 8, 16, 28, juce::Justification::centredLeft);
+    g.drawText (juce::String (index + 1), 8, 6, 16, 28, juce::Justification::centredLeft);
 }
 
 void FxPanel::Slot::resized()
 {
-    auto r = getLocalBounds().reduced (10, 8);
+    auto r = getLocalBounds().reduced (8, 6);
     auto top = r.removeFromTop (28);
     top.removeFromLeft (16);
     on.setBounds (top.removeFromRight (28));
     top.removeFromRight (4);
     type.setBounds (top);
     r.removeFromTop (6);
-    const int w = r.getWidth() / kFxParams;
-    for (int k = 0; k < kFxParams; ++k)
-    {
-        auto c = r.removeFromLeft (w);
-        names[k].setBounds (c.removeFromBottom (16));
-        knobs[k].setBounds (c.withSizeKeepingCentre (juce::jmin (c.getWidth(), c.getHeight(), 46), juce::jmin (c.getWidth(), c.getHeight(), 46)));
-    }
+    const int perRow = juce::jmax (1, r.getWidth() / kCellW);
+    const int cw = r.getWidth() / perRow;
+    for (int i = 0; i < cells.size(); ++i)
+        cells[i]->setBounds (r.getX() + (i % perRow) * cw, r.getY() + (i / perRow) * kCellH, cw, kCellH);
 }
 
 void FxPanel::Slot::refresh()
 {
-    const auto& slot = owner.ctx.line().fx[(size_t) index];
-    const auto* t = findFxType (slot.type);
-    int id = 1;
-    if (t != nullptr) for (int i = 0; i < fxTypes().size(); ++i) if (fxTypes()[i].id == slot.type) id = i + 2;
-    type.setSelectedId (id, juce::dontSendNotification);
-    const bool empty = owner.ctx.line().isEmpty();
-    type.setEnabled (! empty);
-    on.setVisible (t != nullptr);
-    on.setToggleState (slot.on, juce::dontSendNotification);
-    for (int k = 0; k < kFxParams; ++k)
+    auto& slot = owner.slotData (index);
+    if (slot.type != builtType)
     {
-        const bool vis = t != nullptr && k < t->params.size() && t->params[k].isNotEmpty();
-        knobs[k].setVisible (vis);
-        names[k].setVisible (vis);
-        if (vis)
-        {
-            knobs[k].setValue (slot.params[(size_t) k], juce::dontSendNotification);
-            knobs[k].setDoubleClickReturnValue (true, t->defaults[(size_t) k]);
-            names[k].setText (t->params[k], juce::dontSendNotification);
-            knobs[k].setAlpha (slot.on ? 1.0f : 0.4f);
-        }
+        cells.clear();
+        if (auto* t = findFxType (slot.type))
+            for (int i = 0; i < (int) t->params.size(); ++i)
+                addAndMakeVisible (cells.add (new Cell (owner, index, i)));
+        builtType = slot.type;
+        int id = 1;
+        const auto& types = fxTypes();
+        for (size_t k = 0; k < types.size(); ++k) if (types[k].id == slot.type) id = (int) k + 2;
+        type.setSelectedId (id, juce::dontSendNotification);
+        resized();
     }
+    type.setEnabled (! owner.ctx.line().isEmpty());
+    on.setVisible (slot.type.isNotEmpty());
+    on.setToggleState (slot.on, juce::dontSendNotification);
+    for (auto* c : cells) c->refresh();
     repaint();
 }
 
 FxPanel::FxPanel (AppContext& c) : ctx (c)
 {
-    for (int i = 0; i < kFxSlots; ++i) addAndMakeVisible (slots.add (new Slot (*this, i)));
+    view.setViewedComponent (&content, false);
+    view.setScrollBarsShown (true, false);
+    view.setScrollBarThickness (8);
+    addAndMakeVisible (view);
+    for (int i = 0; i < kFxSlots; ++i) content.addAndMakeVisible (slots.add (new Slot (*this, i)));
 }
 
 void FxPanel::paint (juce::Graphics& g)
@@ -410,23 +490,34 @@ void FxPanel::paint (juce::Graphics& g)
                     + (l.isEmpty() ? T (" · vide") : T (" · ") + ctx.library.dict.roleLabel (l.role)),
                 90, 10, getWidth() - 104, 22, juce::Justification::centredRight);
     g.setColour (col::muted);
-    g.setFont (uiFont (12.0f));
-    g.drawFittedText (T ("Clique sur une ligne pour lui assigner le panneau. Double-clic sur un bouton = valeur par défaut."),
-                      14, getHeight() - 46, getWidth() - 28, 40, juce::Justification::topLeft, 3);
+    g.setFont (uiFont (11.5f));
+    g.drawFittedText (T ("Suite ANKS FX, Fragment et effets Stacker. Double-clic sur un potard : valeur par défaut."),
+                      14, getHeight() - 34, getWidth() - 28, 30, juce::Justification::topLeft, 2);
+}
+
+void FxPanel::layoutContent()
+{
+    const int w = view.getWidth() - view.getScrollBarThickness() - 2;
+    int y = 0;
+    for (auto* s : slots)
+    {
+        const int h = s->preferredHeight (w);
+        s->setBounds (0, y, w, h);
+        y += h + 8;
+    }
+    content.setSize (w, juce::jmax (y, 10));
 }
 
 void FxPanel::resized()
 {
-    auto r = getLocalBounds().reduced (12, 0);
-    r.removeFromTop (42);
-    r.removeFromBottom (52);
-    const int h = juce::jmin (128, r.getHeight() / kFxSlots - 8);
-    for (auto* s : slots) { s->setBounds (r.removeFromTop (h)); r.removeFromTop (8); }
+    view.setBounds (getLocalBounds().reduced (10, 0).withTrimmedTop (40).withTrimmedBottom (40));
+    layoutContent();
 }
 
 void FxPanel::refresh()
 {
     for (auto* s : slots) s->refresh();
+    layoutContent();
     repaint();
 }
 

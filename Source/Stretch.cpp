@@ -1,5 +1,5 @@
 #include "Stretch.h"
-#include <signalsmith-stretch/signalsmith-stretch.h>
+#include "StretchCore.h"
 
 namespace emp
 {
@@ -52,7 +52,7 @@ std::shared_ptr<juce::AudioBuffer<float>> LoopCache::loadSource (const juce::Str
     }
     std::unique_ptr<juce::AudioFormatReader> r (formats.createReaderFor (juce::File (path)));
     if (r == nullptr || r->lengthInSamples <= 0) return {};
-    const int len = (int) juce::jmin<juce::int64> (r->lengthInSamples, (juce::int64) (r->sampleRate * 120));
+    const int len = (int) std::min<juce::int64> (r->lengthInSamples, (juce::int64) (r->sampleRate * 120));
     auto b = std::make_shared<juce::AudioBuffer<float>> (2, len);
     r->read (b.get(), 0, len, 0, true, true);
     if (r->numChannels == 1) b->copyFrom (1, 0, *b, 0, 0, len);
@@ -166,13 +166,9 @@ BufPtr LoopCache::render (const juce::AudioBuffer<float>& src, double srcRate, c
     }
     juce::AudioBuffer<float> tmp (2, outLen + 2 * padOut);
 
-    signalsmith::stretch::SignalsmithStretch<float> stretch;
-    stretch.presetDefault (2, (float) key.rate);
-    stretch.setTransposeSemitones ((float) semis);
-
     float* inPtr[2]  = { in.getWritePointer (0), in.getWritePointer (1) };
     float* outPtr[2] = { tmp.getWritePointer (0), tmp.getWritePointer (1) };
-    const bool ok = stretch.exact (inPtr, in.getNumSamples(), outPtr, tmp.getNumSamples());
+    const bool ok = stretchExact (inPtr, in.getNumSamples(), outPtr, tmp.getNumSamples(), 2, (float) key.rate, (float) semis);
 
     auto out = std::make_shared<juce::AudioBuffer<float>> (2, outLen);
     if (! ok)

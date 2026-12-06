@@ -108,7 +108,7 @@ void Engine::syncEffects()
                 const auto& type = proj->blocks[(size_t) b].lines[(size_t) l].fx[(size_t) s].type;
                 if (r.fxType[(size_t) s] == type) continue;
                 auto fx = createEffect (type);
-                if (fx != nullptr) fx->prepare (sampleRate, blockSize);
+                if (fx != nullptr) fx->prepare (sampleRate, tmp.getNumSamples());
                 {
                     const Lock sl (lock);
                     std::swap (fx, r.fx[(size_t) s]);
@@ -130,6 +130,7 @@ void Engine::play (Mode m, int startBlock)
     inStep = 0;
     stepStart = true;
     songCol = -1;
+    ppq = 0;
     segBlocks.clear();
     playing = true;
     paused = false;
@@ -250,6 +251,7 @@ void Engine::onStepStart()
 {
     const int shown = proj->editBlock;
     int shownStep = -1;
+    const double spb = sampleRate * 60.0 / juce::jlimit (20.0, 400.0, proj->bpm) / 4.0;
     for (int b : segBlocks)
     {
         const auto& block = proj->blocks[(size_t) b];
@@ -260,15 +262,93 @@ void Engine::onStepStart()
         {
             const auto& ls = block.lines[(size_t) l];
             auto& r = rt[(size_t) b][(size_t) l];
-            if (! ls.isEmpty() && ls.steps[(size_t) local] && r.buf != nullptr)
-            {
-                r.active = true;
-                r.pos = 0;
-            }
+            const auto& st = ls.steps[(size_t) local];
+            if (ls.isEmpty() || ! st.on || r.buf == nullptr) continue;
+
+            r.active = true;
+            r.pos = 0;
+            r.elapsed = 0;
+            r.juggle = ! st.isPlain() || ls.deckA16 != 0;
+            if (! r.juggle) continue;
+
+            // durée de l'évènement : jusqu'au pas allumé suivant (ou la fin du cycle)
+            int next = local + 1;
+            while (next < cyc && ! ls.steps[(size_t) next].on) ++next;
+            r.evLen = (next - local) * spb;
+
+            const int loopSteps = juce::jmax (1, ls.bars) * kStepsPerBar;
+            const double s16 = ls.srcBpm > 0 ? (double) r.buf->getNumSamples() / loopSteps : spb;
+            const int start16 = st.src == StepData::DeckB ? ls.deckStart16 (1)
+                              : st.src == StepData::Exact ? (st.pos16 % loopSteps)
+                                                          : ls.deckStart16 (0);
+            r.base = start16 * s16;
+            r.reverse = st.reverse;
+            r.move = st.move;
+            r.amount = st.amount;
         }
     }
     uiStep = shownStep;
     uiBlock = segBlocks.isEmpty() ? -1 : segBlocks.getFirst();
+}
+
+// Mouvements de platine, repris de Beat Juggling (Pattern.h, evalMove) :
+// renvoie la position u (en temps depuis le départ), et le gain.
+static void evalMove (int m, float a, double D, double tl, double& u, double& gain)
+{
+    D = juce::jmax (1.0e-6, D);
+    const double x = juce::jlimit (0.0, 1.0, tl / D);
+    gain = 1.0;
+    switch (m)
+    {
+        case StepData::Stop:
+        {
+            const double p = 0.5 + 3.0 * a;
+            if (tl >= D) { u = D / (p + 1.0); gain = 0.0; return; }
+            const double y = 1.0 - x;
+            u = D * (1.0 - std::pow (y, p + 1.0)) / (p + 1.0);
+            gain = std::sqrt (std::pow (y, p));
+            return;
+        }
+        case StepData::Wind:
+        {
+            const double p = 0.5 + 3.0 * a;
+            if (tl >= D) { u = D / (p + 1.0) + (tl - D); return; }
+            u = D * std::pow (x, p + 1.0) / (p + 1.0);
+            gain = std::sqrt (std::pow (x, p));
+            return;
+        }
+        case StepData::Backspin:
+        {
+            const double k = 2.0 + 6.0 * a;
+            if (tl >= D) { u = -k * D / 3.0; gain = 0.0; return; }
+            const double y = 1.0 - x;
+            u = -k * D * (1.0 - y * y * y) / 3.0;
+            gain = std::pow (y, 0.6);
+            return;
+        }
+        case StepData::Scratch:
+        {
+            const double perBeat = 1.0 + 3.0 * a;
+            const int n = juce::jmax (1, (int) std::round (D * perBeat));
+            const double A = juce::jmin (0.25, 0.5 * D / n + 0.06);
+            const double w = juce::MathConstants<double>::twoPi * n / D;
+            u = A * (1.0 - std::cos (w * tl)) * 0.5;
+            gain = juce::jmin (1.0, std::abs (A * 0.5 * std::sin (w * tl) * w) * 2.0 + 0.05);
+            return;
+        }
+        case StepData::Roll:
+        {
+            static const int t[] = { 2, 3, 4, 6, 8, 12, 16 };
+            const int N = t[juce::jlimit (0, 6, (int) std::round (a * 6.0f))];
+            const double seg = D / N;
+            const double r = std::fmod (juce::jmax (0.0, tl), seg);
+            const double wf = juce::jmin (seg * 0.15, 0.01);
+            u = r;
+            if (wf > 0) gain = juce::jlimit (0.0, 1.0, juce::jmin (r / wf, (seg - r) / wf));
+            return;
+        }
+        default: u = tl; return;
+    }
 }
 
 void Engine::render (float* L, float* R, int n)
@@ -295,7 +375,36 @@ void Engine::render (float* L, float* R, int n)
 
             juce::FloatVectorOperations::clear (tl, n);
             juce::FloatVectorOperations::clear (tr, n);
-            if (r.active && r.buf != nullptr)
+            if (r.active && r.buf != nullptr && r.juggle)
+            {
+                // lecture « platine » : départ, sens et mouvement, la loop tourne comme un vinyle
+                const int len = r.buf->getNumSamples();
+                const double spBeat = sampleRate * 60.0 / juce::jlimit (20.0, 400.0, proj->bpm);
+                const auto* src0 = r.buf->getReadPointer (0);
+                const auto* src1 = r.buf->getReadPointer (1);
+                for (int i = 0; i < n; ++i)
+                {
+                    if (r.elapsed >= r.evLen && r.move == StepData::None) { r.active = false; break; }
+                    double off, gain = 1.0;
+                    if (r.move != StepData::None)
+                    {
+                        double u = 0;
+                        evalMove (r.move, r.amount, r.evLen / spBeat, r.elapsed / spBeat, u, gain);
+                        off = u * spBeat;
+                    }
+                    else off = r.elapsed;
+                    double p = r.reverse ? r.base + r.evLen - off : r.base + off;
+                    p = std::fmod (p, (double) len);
+                    if (p < 0) p += len;
+                    const int i0 = (int) p;
+                    const int i1 = i0 + 1 < len ? i0 + 1 : 0;
+                    const float f = (float) (p - i0);
+                    tl[i] = (float) gain * (src0[i0] + f * (src0[i1] - src0[i0]));
+                    tr[i] = (float) gain * (src1[i0] + f * (src1[i1] - src1[i0]));
+                    r.elapsed += 1.0;
+                }
+            }
+            else if (r.active && r.buf != nullptr)
             {
                 const int len = r.buf->getNumSamples();
                 const int start = (int) r.pos;
@@ -311,7 +420,7 @@ void Engine::render (float* L, float* R, int n)
 
             for (int s = 0; s < kFxSlots; ++s)
                 if (r.fx[(size_t) s] != nullptr && ls.fx[(size_t) s].on)
-                    r.fx[(size_t) s]->process (tl, tr, n, ls.fx[(size_t) s].params, proj->bpm);
+                    r.fx[(size_t) s]->process (tl, tr, n, ls.fx[(size_t) s].values, FxTransport { proj->bpm, ppq, true });
 
             const bool audible = onlyLine >= 0 ? (l == onlyLine)
                                                : (! ls.mute && (! anySolo || ls.solo));
@@ -343,7 +452,7 @@ void Engine::prepareToPlay (int samplesPerBlockExpected, double sr)
     for (auto& b : rt)
         for (auto& r : b)
             for (auto& f : r.fx)
-                if (f != nullptr) f->prepare (sr, blockSize);
+                if (f != nullptr) f->prepare (sr, tmp.getNumSamples());
 }
 
 void Engine::getNextAudioBlock (const juce::AudioSourceChannelInfo& info)
@@ -383,6 +492,7 @@ void Engine::getNextAudioBlock (const juce::AudioSourceChannelInfo& info)
         int n = (int) std::ceil (remain - 1e-9);
         n = juce::jlimit (1, juce::jmin (total - done, cap), n);
         render (L + done, R + done, n);
+        ppq += n * proj->bpm / 60.0 / sampleRate;
         inStep += n;
         done += n;
         if (inStep >= spb - 1e-9)

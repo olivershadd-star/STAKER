@@ -63,6 +63,11 @@ private:
         juce::String bufId;
         bool active = false;
         double pos = 0;
+        // beat juggling : lecture depuis une platine, à l'envers, ou avec un mouvement
+        bool juggle = false, reverse = false;
+        int move = 0;
+        float amount = 0.4f;
+        double base = 0, evLen = 0, elapsed = 0;
         std::array<std::unique_ptr<Effect>, kFxSlots> fx;
         std::array<juce::String, kFxSlots> fxType;
     };
@@ -104,5 +109,6 @@ private:
     double previewPos = 0;
 
     juce::AudioBuffer<float> tmp;
+    double ppq = 0;                 // position musicale (en noires) transmise aux effets
 };
 }

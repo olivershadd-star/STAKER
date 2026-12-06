@@ -1,4 +1,5 @@
 #include "Model.h"
+#include "Effects.h"
 
 namespace emp
 {
@@ -115,13 +116,20 @@ void LineState::setLoop (const LoopInfo& l)
 
 void LineState::resetSteps (int cycleBars)
 {
-    steps.fill (false);
+    steps.fill (StepData());
     const int cycleSteps = juce::jlimit (1, kMaxBars, cycleBars) * kStepsPerBar;
     const int loopSteps = juce::jmax (1, bars) * kStepsPerBar;
     for (int s = 0; s < cycleSteps; s += loopSteps)
-        steps[(size_t) s] = true;
+        steps[(size_t) s].on = true;
     stepsEdited = false;
     patternBars = juce::jlimit (1, kMaxBars, cycleBars);
+}
+
+int LineState::deckStart16 (int deck) const
+{
+    const int len = juce::jmax (1, bars) * kStepsPerBar;
+    const int v = deck == 0 ? deckA16 : (deckB16 < 0 ? len / 2 : deckB16);
+    return ((v % len) + len) % len;
 }
 
 int LineState::activeFxCount() const
@@ -136,9 +144,10 @@ static juce::var fxToVar (const FxSlot& f)
     auto* o = new juce::DynamicObject();
     o->setProperty ("type", f.type);
     o->setProperty ("on", f.on);
-    juce::Array<juce::var> p;
-    for (auto x : f.params) p.add (x);
-    o->setProperty ("p", p);
+    auto* p = new juce::DynamicObject();
+    for (int i = 0; i < f.ids.size() && i < (int) f.values.size(); ++i)
+        p->setProperty (juce::Identifier (f.ids[i]), f.values[(size_t) i]);
+    o->setProperty ("p", juce::var (p));
     return juce::var (o);
 }
 
@@ -147,9 +156,11 @@ static FxSlot fxFromVar (const juce::var& v)
     FxSlot f;
     f.type = v["type"].toString();
     f.on = v.hasProperty ("on") ? (bool) v["on"] : true;
-    if (auto* a = v["p"].getArray())
-        for (int i = 0; i < juce::jmin (kFxParams, a->size()); ++i)
-            f.params[(size_t) i] = (float) (double) a->getReference (i);
+    if (auto* a = v["p"].getArray())               // ancien format (versions 0.1 / 0.2)
+        for (int i = 0; i < a->size(); ++i) { f.ids.add ("p" + juce::String (i)); f.values.push_back ((float) (double) a->getReference (i)); }
+    else if (auto* o = v["p"].getDynamicObject())
+        for (auto& kv : o->getProperties()) { f.ids.add (kv.name.toString()); f.values.push_back ((float) (double) kv.value); }
+    conformSlot (f);
     return f;
 }
 
@@ -171,8 +182,23 @@ juce::var LineState::toVar() const
     o->setProperty ("mute", mute);
     o->setProperty ("solo", solo);
     juce::String st;
-    for (auto b : steps) st << (b ? '1' : '0');
+    juce::Array<juce::var> jug;
+    for (int i = 0; i < kMaxSteps; ++i)
+    {
+        const auto& s = steps[(size_t) i];
+        st << (s.on ? '1' : '0');
+        if (s.on && ! s.isPlain())
+        {
+            auto* j = new juce::DynamicObject();
+            j->setProperty ("i", i); j->setProperty ("src", (int) s.src); j->setProperty ("pos", (int) s.pos16);
+            j->setProperty ("rev", s.reverse); j->setProperty ("mv", (int) s.move); j->setProperty ("amt", s.amount);
+            jug.add (juce::var (j));
+        }
+    }
     o->setProperty ("steps", st);
+    o->setProperty ("jug", jug);
+    o->setProperty ("deckA", deckA16);
+    o->setProperty ("deckB", deckB16);
     o->setProperty ("edited", stepsEdited);
     o->setProperty ("patBars", patternBars);
     o->setProperty ("stretch", stretchMode);
@@ -202,7 +228,21 @@ LineState LineState::fromVar (const juce::var& v)
     l.solo = (bool) v["solo"];
     auto st = v["steps"].toString();
     for (int i = 0; i < juce::jmin (kMaxSteps, st.length()); ++i)
-        l.steps[(size_t) i] = st[i] == '1';
+        l.steps[(size_t) i].on = st[i] == '1';
+    if (auto* jug = v["jug"].getArray())
+        for (auto& j : *jug)
+        {
+            const int i = (int) j["i"];
+            if (i < 0 || i >= kMaxSteps) continue;
+            auto& s = l.steps[(size_t) i];
+            s.src = (juce::uint8) juce::jlimit (0, 2, (int) j["src"]);
+            s.pos16 = (juce::int16) juce::jlimit (0, kMaxSteps - 1, (int) j["pos"]);
+            s.reverse = (bool) j["rev"];
+            s.move = (juce::uint8) juce::jlimit (0, (int) StepData::NumMoves - 1, (int) j["mv"]);
+            s.amount = juce::jlimit (0.0f, 1.0f, (float) (double) j["amt"]);
+        }
+    l.deckA16 = v.hasProperty ("deckA") ? (int) v["deckA"] : 0;
+    l.deckB16 = v.hasProperty ("deckB") ? (int) v["deckB"] : -1;
     l.stepsEdited = (bool) v["edited"];
     l.patternBars = juce::jlimit (1, kMaxBars, (int) v["patBars"]);
     l.stretchMode = juce::jlimit (0, 2, (int) v["stretch"]);

@@ -1,0 +1,12 @@
+// Fichier généré par CMake : la liste des effets de la suite ANKS FX compilés dans Stacker.
+#pragma once
+#include <juce_audio_processors/juce_audio_processors.h>
+
+@ANKS_FX_DECLS@
+namespace emp
+{
+struct AnksFxEntry { const char* name; juce::AudioProcessor* (JUCE_CALLTYPE *create)(); };
+inline const AnksFxEntry kAnksFx[] = {
+@ANKS_FX_TABLE@    { nullptr, nullptr }
+};
+}

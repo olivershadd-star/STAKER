@@ -46,6 +46,8 @@ private:
 };
 
 // ---------------------------------------------------------------- panneau d'effets
+// 4 emplacements par ligne ; chaque emplacement montre tous les réglages de l'effet
+// choisi (potards, listes, interrupteurs), dans une colonne qui défile.
 class FxPanel : public juce::Component
 {
 public:
@@ -53,23 +55,46 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
     void refresh();
+
 private:
+    struct Cell : public juce::Component
+    {
+        Cell (FxPanel& o, int slot, int param);
+        void resized() override;
+        void paint (juce::Graphics&) override;
+        void refresh();
+        FxPanel& owner;
+        const int slot, param;
+        juce::Slider knob;
+        juce::ComboBox choice;
+        juce::ToggleButton toggle;
+        juce::String name;
+        FxParam::Kind kind = FxParam::Knob;
+    };
     struct Slot : public juce::Component
     {
         Slot (FxPanel& o, int i);
         void paint (juce::Graphics&) override;
         void resized() override;
         void refresh();
+        int preferredHeight (int width) const;
         FxPanel& owner;
         const int index;
         juce::ComboBox type;
         juce::ToggleButton on;
-        juce::Slider knobs[kFxParams];
-        juce::Label names[kFxParams];
+        juce::OwnedArray<Cell> cells;
+        juce::String builtType = "?";
     };
+    void layoutContent();
+    FxSlot& slotData (int i);
+    const FxType* typeOf (int i);
+
     AppContext& ctx;
+    juce::Viewport view;
+    juce::Component content;
     juce::OwnedArray<Slot> slots;
     friend struct Slot;
+    friend struct Cell;
 };
 
 // ---------------------------------------------------------------- commande texte

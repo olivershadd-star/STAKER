@@ -53,7 +53,23 @@ struct FxSlot
 {
     juce::String type;                          // "" = vide
     bool on = true;
-    std::array<float, kFxParams> params { 0.5f, 0.5f, 0.5f, 0.5f };   // 0..1
+    std::vector<float> values;                  // réglages normalisés 0..1 (ordre de l'effet)
+    juce::StringArray ids;                      // identifiant de chaque réglage
+};
+
+// Un pas du séquenceur. Allumé simple = la loop repart de la platine A (son début).
+// Beat juggling : départ platine A, platine B ou position précise, sens, mouvement.
+struct StepData
+{
+    enum Source : juce::uint8 { DeckA = 0, DeckB = 1, Exact = 2 };
+    enum MoveType : juce::uint8 { None = 0, Stop, Scratch, Backspin, Wind, Roll, NumMoves };
+    bool on = false;
+    juce::uint8 src = DeckA;
+    juce::int16 pos16 = 0;      // départ précis, en doubles-croches dans la loop
+    bool reverse = false;
+    juce::uint8 move = None;
+    float amount = 0.4f;        // réglage du mouvement 0..1
+    bool isPlain() const { return src == DeckA && ! reverse && move == None; }
 };
 
 struct LineState
@@ -71,7 +87,10 @@ struct LineState
     int pitch = 0;              // demi-tons -12..+12
     bool mute = false, solo = false;
 
-    std::array<bool, kMaxSteps> steps {};
+    std::array<StepData, kMaxSteps> steps {};
+    int deckA16 = 0;            // platine A : départ dans la loop (doubles-croches)
+    int deckB16 = -1;           // platine B : -1 = milieu de la loop
+    int deckStart16 (int deck) const;   // départ effectif d'une platine
     bool stepsEdited = false;   // l'utilisateur a touché au séquenceur
     int patternBars = 1;        // longueur de cycle quand le motif a été écrit
     int stretchMode = 0;        // 0 = auto (selon le rôle), 1 = Beats (découpe), 2 = Texture (time-stretch)

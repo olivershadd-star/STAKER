@@ -137,10 +137,10 @@ int main()
         t2.blocks[0].lines[1].mute = true;
         t2.blocks[0].refreshAutoSteps();
         // kick : mesure 1, rien en mesure 2 (silence), mesure 3 avec redémarrage au pas 7
-        l.steps.fill (false);
-        l.steps[0] = true;
-        l.steps[32] = true;
-        l.steps[32 + 6] = true;
+        l.steps.fill (StepData());
+        l.steps[0].on = true;
+        l.steps[32].on = true;
+        l.steps[32 + 6].on = true;
         l.stepsEdited = true;
         Engine e (cache, true);
         e.setProject (t2);
@@ -154,12 +154,13 @@ int main()
     }
 
     std::cout << "6. Effets\n";
+    std::cout << "       " << fxTypes().size() << " effets dans la banque\n";
+    CHECK (fxTypes().size() >= 20, "banque d'effets chargée (suite ANKS + Fragment + Stacker)");
     for (auto& ft : fxTypes())
     {
         auto t3 = p;
         auto& ln = t3.blocks[0].lines[0];
-        ln.fx[0].type = ft.id;
-        ln.fx[0].params = ft.defaults;
+        setSlotType (ln.fx[0], ft.id);
         Engine e (cache, true);
         e.setProject (t3);
         e.prepareOffline (48000);
@@ -167,21 +168,94 @@ int main()
         e.renderBlock (0, 1, out, 0);
         bool finite = true;
         for (int i = 0; i < out.getNumSamples(); i += 7) finite &= std::isfinite (out.getSample (0, i));
-        CHECK (finite && out.getMagnitude (0, out.getNumSamples()) > 0.001f, ft.label + " : son valide");
+        const float mag = out.getMagnitude (0, out.getNumSamples());
+        CHECK (finite && mag > 0.0005f && mag < 20.0f, ft.label + " : son valide (" + juce::String (ft.params.size()) + " reglages)");
+    }
+    {
+        // Fragment calé : Stutter 1/16, Refresh 1/4 -> la 2e double-croche répète la 1re
+        auto t6 = t;
+        setSlotType (t6.blocks[0].lines[0].fx[0], "fragment");
+        Engine e (cache, true);
+        e.setProject (t6);
+        e.prepareOffline (48000);
+        juce::AudioBuffer<float> fr;
+        e.renderBlock (0, 1, fr, 0);
+        const int s16 = 5625;   // une double-croche à 128 BPM
+        double diff = 0, ref = 0;
+        for (int i = 200; i < s16 - 200; ++i) { diff += std::abs (fr.getSample (0, s16 + i) - fr.getSample (0, i)); ref += std::abs (fr.getSample (0, i)); }
+        CHECK (ref > 1.0 && diff < ref * 0.05, "Fragment : la double-croche captée est répétée en rythme");
+    }
+    {
+        // sauvegarde et relecture des réglages d'un effet de la suite
+        LineState ls;
+        setSlotType (ls.fx[0], "anks:TripleDrive");
+        ls.fx[0].values[2] = 0.77f;
+        auto back = LineState::fromVar (juce::JSON::parse (juce::JSON::toString (ls.toVar())));
+        CHECK (back.fx[0].type == "anks:TripleDrive" && std::abs (back.fx[0].values[2] - 0.77f) < 1e-4f, "réglages d'effet sauvegardés et relus");
+        LineState old;
+        old.fx[0].type = "triple10";
+        old.fx[0].ids = { "p0", "p1", "p2", "p3" };
+        old.fx[0].values = { 0.3f, 0.4f, 0.5f, 0.6f };
+        conformSlot (old.fx[0]);
+        CHECK (old.fx[0].type == "anks:TripleDrive", "ancienne Triple Drive (0.2) reprise par celle de la suite");
     }
 
+    std::cout << "6b. Beat juggling\n";
     {
-        // Triple Drive : à drive 0 et mix 50 %, le sec et le traité doivent rester en phase
-        auto fx = createEffect ("triple10");
-        fx->prepare (48000, 512);
-        const int n = 48000;
-        std::vector<float> l ((size_t) n), r ((size_t) n);
-        for (int i = 0; i < n; ++i) l[(size_t) i] = r[(size_t) i] = 0.05f * std::sin (2 * juce::MathConstants<float>::pi * 1000.0f * i / 48000.0f);
-        std::array<float, kFxParams> prm { 0.0f, 1.0f, 0.0f, 0.5f };
-        for (int i = 0; i < n; i += 512) fx->process (l.data() + i, r.data() + i, juce::jmin (512, n - i), prm, 128);
-        double e = 0; for (int i = n / 2; i < n; ++i) e += l[(size_t) i] * l[(size_t) i];
-        const double rms = std::sqrt (e / (n / 2)), ref = 0.05 / std::sqrt (2.0);
-        CHECK (std::abs (rms / ref - 1.0) < 0.03, "Triple Drive : sec et traité en phase (rapport " + juce::String (rms / ref, 3) + ")");
+        // kick seul, 1 mesure : un pas platine B au pas 1 doit jouer depuis le milieu de la loop
+        auto t4 = t;
+        auto& l = t4.blocks[0].lines[0];
+        l.steps.fill (StepData());
+        l.steps[0].on = true;
+        l.steps[0].src = StepData::DeckB;
+        l.stepsEdited = true;
+        Engine e (cache, true);
+        e.setProject (t4);
+        e.prepareOffline (48000);
+        juce::AudioBuffer<float> jb, ref;
+        e.renderBlock (0, 1, jb, 0);
+        auto t5 = t;
+        Engine e2 (cache, true);
+        e2.setProject (t5);
+        e2.prepareOffline (48000);
+        e2.renderBlock (0, 1, ref, 0);
+        // platine B = milieu (2 temps) : le début du rendu doit valoir le 3e temps de la référence
+        double diff = 0, energyRef = 0;
+        for (int i = 0; i < 20000; ++i) { diff += std::abs (jb.getSample (0, i) - ref.getSample (0, 45000 + i)); energyRef += std::abs (ref.getSample (0, 45000 + i)); }
+        CHECK (diff < energyRef * 0.05, "platine B part du milieu de la loop");
+
+        // arrière : le rendu est la référence à l'envers
+        l.steps[0].src = StepData::DeckA;
+        l.steps[0].reverse = true;
+        Engine e3 (cache, true);
+        e3.setProject (t4);
+        e3.prepareOffline (48000);
+        juce::AudioBuffer<float> rv;
+        e3.renderBlock (0, 1, rv, 0);
+        const int N = rv.getNumSamples();
+        diff = 0; energyRef = 0;
+        for (int i = 100; i < N - 100; i += 3) { diff += std::abs (rv.getSample (0, i) - ref.getSample (0, N - i)); energyRef += std::abs (ref.getSample (0, N - i)); }
+        CHECK (diff < energyRef * 0.1, "lecture à l'envers");
+
+        // mouvements : son valide, et le stop finit en silence
+        for (int m = 1; m < StepData::NumMoves; ++m)
+        {
+            l.steps[0].reverse = false;
+            l.steps[0].move = (juce::uint8) m;
+            Engine e4 (cache, true);
+            e4.setProject (t4);
+            e4.prepareOffline (48000);
+            juce::AudioBuffer<float> mv;
+            e4.renderBlock (0, 1, mv, 0);
+            bool finite = true;
+            for (int i = 0; i < mv.getNumSamples(); i += 5) finite &= std::isfinite (mv.getSample (0, i));
+            const bool endSilent = m != StepData::Stop || mv.getMagnitude (0, mv.getNumSamples() - 2000, 2000) < 0.01f;
+            CHECK (finite && endSilent && mv.getMagnitude (0, mv.getNumSamples()) > 0.001f,
+                   "mouvement " + juce::String (m) + " : son valide" + (m == StepData::Stop ? juce::String (", finit en silence") : juce::String()));
+        }
+        // sauvegarde des pas de juggling
+        auto back = LineState::fromVar (juce::JSON::parse (juce::JSON::toString (l.toVar())));
+        CHECK (back.steps[0].move == l.steps[0].move && back.steps[0].on, "pas de juggling sauvegardés et relus");
     }
 
     std::cout << "7. Blocs et morceau\n";

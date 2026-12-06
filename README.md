@@ -56,16 +56,23 @@ Pour changer de mode sur une ligne : clic droit sur la ligne › Mise au tempo.
 
 ## Effets
 
-- **Triple Drive (ANKS)** : le moteur de ton plug-in Triple Drive (dépôt TripleDist), porté dans Stacker. Trois étages en série (Soft, Hard, Fold), avec suréchantillonnage x4 et blocage DC. Les 4 boutons pilotent :
-  - **Drive** : 0 à +36 dB sur le premier étage, la moitié sur les suivants ;
-  - **Tone** ;
-  - **Chaîne**, au choix : Soft / Soft > Hard / Soft > Hard > Fold / Hard / Fold / Soft > Fold ;
-  - **Mix**.
+Chaque ligne a 4 emplacements d'effets. Le panneau de droite montre **tous les réglages** de l'effet choisi : potards, listes et interrupteurs. Double-clic sur un potard : valeur par défaut.
 
-  Comme dans le plug-in, la sortie descend jusqu'à -6 dB quand on pousse le drive.
-- Filtre (passe-bas, passe-bande, passe-haut, résonance, drive), Compresseur, Punch (attaque et sustain), VCO / table d'onde (ring ou AM), Plieur d'onde, Bitcrush, Delay synchro.
+- **La suite ANKS FX** ([ANKS-FX-SUITE](https://github.com/olivershadd-star/ANKS-FX-SUITE)) : les 23 effets, exactement ceux des VST3 (Ring, Shaper, Shift, Gate, Formant, PhaseMod, Resonator, Grain, Stutter, Tape, Crush, Triple Drive, Tracker, Filter, Double Filter, Triple Fold, Multiband Drive, Sandwich, Crush Drive, Saturation Chain, Octave Fuzz, Feedback Drive, Exciter). Ils reçoivent le tempo et la position du stack : les LFO synchronisés, le Gate et le Stutter restent calés.
+- **ANKS Fragment** ([FRAGMENT-ENGINE](https://github.com/olivershadd-star/FRAGMENT-ENGINE)) : capte un fragment sur la grille (Stutter) et le répète jusqu'au prochain Refresh, avec motifs de hauteur (Pitch Mode Step ou Pattern).
+- **Effets propres à Stacker** : Compresseur, Punch (attaque et sustain), Delay synchro.
 
-Pour ajouter un effet : écrire une classe dérivée d'`Effect` dans `Source/Effects.cpp`, puis l'ajouter à `fxTypes()` et à `createEffect()`.
+À la compilation, Stacker va chercher le code de la suite et de Fragment dans leurs dépôts. Une amélioration faite dans la suite arrive donc dans la version suivante de Stacker.
+
+## Beat juggling (page Séquenceur)
+
+Chaque pas allumé relance la loop. **Clic droit sur un pas** pour le régler dans la barre du bas :
+
+- **Départ** : Platine A, Platine B ou Position précise (en mesure.temps.double-croche). Chaque ligne a sa platine A (par défaut le début de la loop) et sa platine B (par défaut le milieu), réglables à droite de la barre.
+- **Sens** : Arrière joue la zone à l'envers.
+- **Mouvement** : Stop, Scratch, Backspin, Démarrage ou Roll, avec son réglage. Ce sont les mouvements du plug-in [Beat Juggling](https://github.com/olivershadd-star/BEAT-JUGGLING).
+
+Un évènement dure jusqu'au pas allumé suivant de la ligne. Couleurs : orange = départ auto, bleu = redémarrage, violet = platine B, vert = départ déplacé. ◀ = arrière, St/Sc/Bk/D/R = mouvement.
 
 ## Taille de l'interface
 
@@ -94,5 +101,5 @@ Pour lancer le test du moteur : `cmake -B build -DSTACKER_TESTS=ON`, puis compil
 
 - [JUCE](https://juce.com) : framework audio (AGPLv3 pour les projets libres)
 - [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch) et [Signalsmith Linear](https://github.com/Signalsmith-Audio/linear) : licence MIT
-- Triple Drive : [ANKS Labs / TripleDist](https://github.com/olivershadd-star/TripleDist) (licence MIT)
+- Effets : [ANKS-FX-SUITE](https://github.com/olivershadd-star/ANKS-FX-SUITE), [FRAGMENT-ENGINE](https://github.com/olivershadd-star/FRAGMENT-ENGINE), mouvements de [BEAT-JUGGLING](https://github.com/olivershadd-star/BEAT-JUGGLING) (ANKS Labs)
 - Idée de départ : le système de Stacks de Splice
