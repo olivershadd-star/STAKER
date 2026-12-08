@@ -103,3 +103,9 @@ Pour lancer le test du moteur : `cmake -B build -DSTACKER_TESTS=ON`, puis compil
 - [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch) et [Signalsmith Linear](https://github.com/Signalsmith-Audio/linear) : licence MIT
 - Effets : [ANKS-FX-SUITE](https://github.com/olivershadd-star/ANKS-FX-SUITE), [FRAGMENT-ENGINE](https://github.com/olivershadd-star/FRAGMENT-ENGINE), mouvements de [BEAT-JUGGLING](https://github.com/olivershadd-star/BEAT-JUGGLING) (ANKS Labs)
 - Idée de départ : le système de Stacks de Splice
+
+## Attribution / Paternité
+
+**Aniki Shad / ANKS Labs — STAKER.** Si vous réutilisez les contributions originales d'ANKS Labs lorsque la licence le permet, merci de citer leur auteur et [le projet source](https://github.com/olivershadd-star/STAKER). Respectez les licences et crédits des tiers. Cette mention ne change pas la licence du dépôt.
+
+If you reuse original ANKS Labs contributions where permitted, please credit **Aniki Shad / ANKS Labs** and link to the original project. Preserve third-party notices and applicable licences. This notice does not grant additional rights or change the project's licence.
